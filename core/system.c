@@ -182,6 +182,24 @@ void audio_reset(void)
   audio_set_equalizer();
 }
 
+int audio_context_save(uint8 *state)
+{
+  int bufferptr = sound_buffer_context_save(state);
+  save_param(&llp, sizeof(llp));
+  save_param(&rrp, sizeof(rrp));
+  return bufferptr;
+}
+
+int audio_context_load(uint8 *state)
+{
+  int bufferptr = sound_buffer_context_load(state);
+  if (!bufferptr)
+    return 0;
+  load_param(&llp, sizeof(llp));
+  load_param(&rrp, sizeof(rrp));
+  return bufferptr;
+}
+
 void audio_set_equalizer(void)
 {
   init_3band_state(&eq[0],config.low_freq,config.high_freq,snd.sample_rate);

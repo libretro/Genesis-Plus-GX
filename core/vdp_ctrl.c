@@ -43,6 +43,7 @@
 #include "hvc.h"
 
 extern int8 reset_do_not_clear_buffers;
+extern int8 fast_savestates;
 static int8 do_not_invalidate_tile_cache;
 
 static void vdp_set_all_vram(const uint8 *src);
@@ -632,8 +633,8 @@ int vdp_context_load(uint8 *state)
     color_update_m4(0x40, *(uint16 *)&cram[(0x10 | (border & 0x0F)) << 1]);
   }
 
-  /* If we have a tile cache with any clean tiles */
-  if (bg_list_index_save != bg_list_index)
+  /* If we have a tile cache with any clean tiles (only kept by fast savestates) */
+  if (fast_savestates && (bg_list_index_save != bg_list_index))
   {
     /* Restore index value */
     bg_list_index = bg_list_index_save;

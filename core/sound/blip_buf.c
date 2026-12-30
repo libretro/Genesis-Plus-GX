@@ -8,6 +8,7 @@
 /*  - added inverted stereo output (define #BLIP_INVERT to enable)*/
 
 #include "blip_buf.h"
+#include "state.h"
 
 #ifdef BLIP_ASSERT
 #include <assert.h>
@@ -751,6 +752,45 @@ void blip_load_buffer_state(blip_t *buf, const blip_buffer_state_t *state)
 	}
 #endif
 	buf->offset = (fixed_t)state->offset;
+}
+
+int blip_context_save(const blip_t* m, unsigned char* state)
+{
+	unsigned long long offset = m->offset;
+	int count = (int)(m->offset >> time_bits) + buf_extra;
+	int bufferptr = 0;
+	
+	save_param(&offset, sizeof(offset));
+	save_param(&m->integrator, sizeof(m->integrator));
+#ifdef BLIP_MONO
+	save_param(SAMPLES( m ), count * sizeof(buf_t));
+#else
+	save_param(m->buffer[0], count * sizeof(buf_t));
+	save_param(m->buffer[1], count * sizeof(buf_t));
+#endif
+	return bufferptr;
+}
+
+int blip_context_load(blip_t* m, const unsigned char* state)
+{
+	unsigned long long offset;
+	int count, bufferptr = 0;
+	
+	load_param(&offset, sizeof(offset));
+	if ((offset >> time_bits) > (unsigned)m->size)
+		return 0;
+	
+	count = (int)(offset >> time_bits) + buf_extra;
+	blip_clear(m);
+	m->offset = (fixed_t)offset;
+	load_param(&m->integrator, sizeof(m->integrator));
+#ifdef BLIP_MONO
+	load_param(SAMPLES( m ), count * sizeof(buf_t));
+#else
+	load_param(m->buffer[0], count * sizeof(buf_t));
+	load_param(m->buffer[1], count * sizeof(buf_t));
+#endif
+	return bufferptr;
 }
 
 blip_buffer_state_t* blip_new_buffer_state()

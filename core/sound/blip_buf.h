@@ -80,6 +80,12 @@ int blip_mix_samples( blip_t* m1, blip_t** m2, int num, short out [], int count)
 /** Frees buffer. No effect if NULL is passed. */
 void blip_delete( blip_t* );
 
+/** Saves the resampler state and unread samples. Returns number of bytes written. */
+int blip_context_save(const blip_t*, unsigned char* state);
+
+/** Loads what blip_context_save saved. Returns number of bytes read, or 0 if invalid. */
+int blip_context_load(blip_t*, const unsigned char* state);
+
 /** Saves buffer state (samples, accumulators, and offset) to a blip_buffer_state structure */
 void blip_save_buffer_state(const blip_t *buf, blip_buffer_state_t *state);
 
