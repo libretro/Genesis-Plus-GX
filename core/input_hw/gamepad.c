@@ -56,6 +56,24 @@ static struct
 
 static uint8 latch;
 
+int gamepad_context_save(uint8 *state)
+{
+  memcpy(state, gamepad, sizeof(gamepad));
+  memcpy(state + sizeof(gamepad), flipflop, sizeof(flipflop));
+  state[sizeof(gamepad) + sizeof(flipflop)] = latch;
+  return sizeof(gamepad) + sizeof(flipflop) + 1;
+}
+
+int gamepad_context_load(uint8 *state)
+{
+  memcpy(gamepad, state, sizeof(gamepad));
+  memcpy(flipflop, state + sizeof(gamepad), sizeof(flipflop));
+  flipflop[0].Counter &= 0x03;
+  flipflop[1].Counter &= 0x03;
+  latch = state[sizeof(gamepad) + sizeof(flipflop)];
+  return sizeof(gamepad) + sizeof(flipflop) + 1;
+}
+
 
 void gamepad_reset(int port)
 {

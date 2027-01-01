@@ -55,6 +55,9 @@ uint32 system_clock;
 int16 SVP_cycles = 800; 
 
 static uint8 pause_b;
+
+uint8 system_pause_get(void) { return pause_b; }
+void system_pause_set(uint8 pause) { pause_b = pause; }
 static EQSTATE eq[2];
 static int16 llp,rrp;
 
@@ -177,6 +180,24 @@ void audio_reset(void)
 
   /* 3 band EQ */
   audio_set_equalizer();
+}
+
+int audio_context_save(uint8 *state)
+{
+  int bufferptr = sound_buffer_context_save(state);
+  save_param(&llp, sizeof(llp));
+  save_param(&rrp, sizeof(rrp));
+  return bufferptr;
+}
+
+int audio_context_load(uint8 *state)
+{
+  int bufferptr = sound_buffer_context_load(state);
+  if (!bufferptr)
+    return 0;
+  load_param(&llp, sizeof(llp));
+  load_param(&rrp, sizeof(rrp));
+  return bufferptr;
 }
 
 void audio_set_equalizer(void)

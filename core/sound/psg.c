@@ -225,6 +225,20 @@ int psg_context_load(uint8 *state)
   return bufferptr;
 }
 
+int psg_delta_context_save(uint8 *state)
+{
+  int bufferptr = 0;
+  save_param(psg.chanDelta,sizeof(psg.chanDelta));
+  return bufferptr;
+}
+
+int psg_delta_context_load(uint8 *state)
+{
+  int bufferptr = 0;
+  load_param(psg.chanDelta,sizeof(psg.chanDelta));
+  return bufferptr;
+}
+
 void psg_write(unsigned int clocks, unsigned int data)
 {
   int index;

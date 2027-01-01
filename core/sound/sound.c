@@ -535,6 +535,10 @@ int sound_update(unsigned int cycles)
   return blip_samples_avail(snd.blips[0]);
 }
 
+/* YM2612 BUSY end, saved in its own block so older states still load */
+int sound_busy_get(void) { return fm_cycles_busy; }
+void sound_busy_set(int cycles) { fm_cycles_busy = cycles; }
+
 int sound_context_save(uint8 *state)
 {
   int bufferptr = 0;
@@ -643,6 +647,40 @@ int sound_context_load(uint8 *state)
 /* Include the CD audio header files to get the cdd.audio variable */
 #include "scd.h"
 #include "cdd.h"
+
+int sound_buffer_context_save(uint8 *state)
+{
+  int i, bufferptr = 0;
+  for (i = 0; i < 4; i++)
+  {
+    state[bufferptr++] = snd.blips[i] ? 1 : 0;
+    if (snd.blips[i])
+      bufferptr += blip_context_save(snd.blips[i], &state[bufferptr]);
+  }
+  save_param(fm_last, sizeof(fm_last));
+  bufferptr += psg_delta_context_save(&state[bufferptr]);
+  return bufferptr;
+}
+
+int sound_buffer_context_load(uint8 *state)
+{
+  int i, size, bufferptr = 0;
+  for (i = 0; i < 4; i++)
+  {
+    if (state[bufferptr++])
+    {
+      if (!snd.blips[i])
+        return 0;
+      size = blip_context_load(snd.blips[i], &state[bufferptr]);
+      if (!size)
+        return 0;
+      bufferptr += size;
+    }
+  }
+  load_param(fm_last, sizeof(fm_last));
+  bufferptr += psg_delta_context_load(&state[bufferptr]);
+  return bufferptr;
+}
 
 void save_sound_buffer()
 {

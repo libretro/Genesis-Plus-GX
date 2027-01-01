@@ -37,6 +37,7 @@
  ****************************************************************************************/
 
 #include "shared.h"
+#include "gamepad.h"
 
 int8 fast_savestates = false;
 int8 reset_do_not_clear_buffers = false;
@@ -192,6 +193,58 @@ int state_load(unsigned char *state)
     sms_cart_switch(~io_reg[0x0E]);
   }
 
+  /* The blocks below are absent from older states */
+
+  /* controller protocol state and last polled input */
+  if (!memcmp(&state[bufferptr], "PAD!", 4))
+  {
+    bufferptr += 4;
+    bufferptr += gamepad_context_load(&state[bufferptr]);
+    load_param(input.pad, sizeof(input.pad));
+    load_param(input.analog, sizeof(input.analog));
+  }
+
+  /* YM2612 BUSY end */
+  if (!memcmp(&state[bufferptr], "FMB!", 4))
+  {
+    int busy;
+    bufferptr += 4;
+    load_param(&busy, sizeof(busy));
+    sound_busy_set(busy);
+  }
+
+  /* 68000 refresh schedule, idle loop detection and prefetch */
+  if (((system_hw & SYSTEM_PBC) == SYSTEM_MD) && !memcmp(&state[bufferptr], "M68!", 4))
+  {
+    bufferptr += 4;
+    load_param(&m68k.poll, sizeof(m68k.poll));
+    load_param(&m68k.refresh_cycles, sizeof(m68k.refresh_cycles));
+    load_param(&m68k.ir, sizeof(m68k.ir));
+    load_param(&m68k.prev_pc, sizeof(m68k.prev_pc));
+    load_param(&m68k.pref_addr, sizeof(m68k.pref_addr));
+    load_param(&m68k.pref_data, sizeof(m68k.pref_data));
+  }
+
+  /* Master System PAUSE edge latch */
+  if (!memcmp(&state[bufferptr], "PSE!", 4))
+  {
+    uint8 pause;
+    bufferptr += 4;
+    load_param(&pause, sizeof(pause));
+    system_pause_set(pause);
+  }
+
+  /* audio mixer */
+  if (!memcmp(&state[bufferptr], "SND!", 4))
+  {
+    int n;
+    bufferptr += 4;
+    n = audio_context_load(&state[bufferptr]);
+    if (!n)
+      return 0;
+    bufferptr += n;
+  }
+
   return bufferptr;
 }
 
@@ -258,8 +311,14 @@ int state_save(unsigned char *state)
     save_param(&m68k.stopped, sizeof(m68k.stopped));
   }
 
-  /* Z80 */ 
-  save_param(&Z80, sizeof(Z80_Regs));
+  /* Z80, without host pointers */
+  {
+    Z80_Regs z80;
+    memcpy(&z80, &Z80, sizeof(Z80_Regs));
+    z80.daisy = NULL;
+    z80.irq_callback = NULL;
+    save_param(&z80, sizeof(Z80_Regs));
+  }
 
   /* External HW */
   if (system_hw == SYSTEM_MCD)
@@ -281,6 +340,56 @@ int state_save(unsigned char *state)
   {
     /* MS cartridge hardware */
     bufferptr += sms_cart_context_save(&state[bufferptr]);
+  }
+
+  /* controller protocol state and last polled input */
+  {
+    char id[4];
+    memcpy(id,"PAD!",4);
+    save_param(id, 4);
+    bufferptr += gamepad_context_save(&state[bufferptr]);
+    save_param(input.pad, sizeof(input.pad));
+    save_param(input.analog, sizeof(input.analog));
+  }
+
+  /* YM2612 BUSY end */
+  {
+    char id[4];
+    int busy = sound_busy_get();
+    memcpy(id,"FMB!",4);
+    save_param(id, 4);
+    save_param(&busy, sizeof(busy));
+  }
+
+  /* 68000 refresh schedule, idle loop detection and prefetch */
+  if ((system_hw & SYSTEM_PBC) == SYSTEM_MD)
+  {
+    char id[4];
+    memcpy(id,"M68!",4);
+    save_param(id, 4);
+    save_param(&m68k.poll, sizeof(m68k.poll));
+    save_param(&m68k.refresh_cycles, sizeof(m68k.refresh_cycles));
+    save_param(&m68k.ir, sizeof(m68k.ir));
+    save_param(&m68k.prev_pc, sizeof(m68k.prev_pc));
+    save_param(&m68k.pref_addr, sizeof(m68k.pref_addr));
+    save_param(&m68k.pref_data, sizeof(m68k.pref_data));
+  }
+
+  /* Master System PAUSE edge latch */
+  {
+    char id[4];
+    uint8 pause = system_pause_get();
+    memcpy(id,"PSE!",4);
+    save_param(id, 4);
+    save_param(&pause, sizeof(pause));
+  }
+
+  /* audio mixer */
+  {
+    char id[4];
+    memcpy(id,"SND!",4);
+    save_param(id, 4);
+    bufferptr += audio_context_save(&state[bufferptr]);
   }
 
   /* return total size */
