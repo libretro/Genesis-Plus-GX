@@ -62,6 +62,7 @@
 #define RETRO_DEVICE_MDPAD_3B_TEAMPLAYER  RETRO_DEVICE_SUBCLASS(RETRO_DEVICE_JOYPAD, 5)
 #define RETRO_DEVICE_MDPAD_6B_TEAMPLAYER  RETRO_DEVICE_SUBCLASS(RETRO_DEVICE_JOYPAD, 6)
 #define RETRO_DEVICE_MSPAD_2B_MASTERTAP   RETRO_DEVICE_SUBCLASS(RETRO_DEVICE_JOYPAD, 7)
+#define RETRO_DEVICE_ACTIVATOR            RETRO_DEVICE_SUBCLASS(RETRO_DEVICE_JOYPAD, 8)
 #define RETRO_DEVICE_PADDLE               RETRO_DEVICE_SUBCLASS(RETRO_DEVICE_ANALOG, 0)
 #define RETRO_DEVICE_SPORTSPAD            RETRO_DEVICE_SUBCLASS(RETRO_DEVICE_ANALOG, 1)
 #define RETRO_DEVICE_XE_1AP               RETRO_DEVICE_SUBCLASS(RETRO_DEVICE_ANALOG, 2)
@@ -495,6 +496,13 @@ static void osd_input_update_internal_bitmasks(void)
             ret = input_state_cb(player, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_MASK);
             break;
 
+         case DEVICE_ACTIVATOR: /* RetroPad id = INPUT_ACTIVATOR_* bit */
+            temp = (uint16_t)ret;
+
+            player++;
+            ret = input_state_cb(player, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_MASK);
+            break;
+
          case DEVICE_MOUSE:
             input.analog[i][0] = input_state_cb(player, RETRO_DEVICE_MOUSE, 0, RETRO_DEVICE_ID_MOUSE_X);
             if (config.invert_mouse)
@@ -735,6 +743,17 @@ static void osd_input_update_internal(void)
 
             player++;
             break;
+
+         case DEVICE_ACTIVATOR: /* RetroPad id = INPUT_ACTIVATOR_* bit */
+         {
+            unsigned id;
+            for (id = 0; id < 16; id++)
+               if (input_state_cb(player, RETRO_DEVICE_JOYPAD, 0, id))
+                  temp |= 1 << id;
+
+            player++;
+            break;
+         }
 
          case DEVICE_MOUSE:
             input.analog[i][0] = input_state_cb(player, RETRO_DEVICE_MOUSE, 0, RETRO_DEVICE_ID_MOUSE_X);
@@ -2916,6 +2935,7 @@ void retro_set_environment(retro_environment_t cb)
       { "MS Graphic Board", RETRO_DEVICE_GRAPHIC_BOARD },
       { "MD XE-1AP", RETRO_DEVICE_XE_1AP },
       { "MD Mouse", RETRO_DEVICE_MOUSE },
+      { "MD Activator", RETRO_DEVICE_ACTIVATOR },
    };
 
    static const struct retro_controller_description port_2[] = {
@@ -2937,11 +2957,12 @@ void retro_set_environment(retro_environment_t cb)
       { "MS Graphic Board", RETRO_DEVICE_GRAPHIC_BOARD },
       { "MD XE-1AP", RETRO_DEVICE_XE_1AP },
       { "MD Mouse", RETRO_DEVICE_MOUSE },
+      { "MD Activator", RETRO_DEVICE_ACTIVATOR },
   };
 
    static const struct retro_controller_info ports[] = {
-      { port_1, 16 },
-      { port_2, 18 },
+      { port_1, 17 },
+      { port_2, 19 },
       { 0 },
    };
 
@@ -3280,6 +3301,9 @@ void retro_set_controller_port_device(unsigned port, unsigned device)
          break;
       case RETRO_DEVICE_GRAPHIC_BOARD:
          input.system[port] = SYSTEM_GRAPHIC_BOARD;
+         break;
+      case RETRO_DEVICE_ACTIVATOR:
+         input.system[port] = SYSTEM_ACTIVATOR;
          break;
       case RETRO_DEVICE_JOYPAD:
       default:
