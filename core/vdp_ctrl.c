@@ -44,6 +44,8 @@
 
 extern int8 reset_do_not_clear_buffers;
 static int8 do_not_invalidate_tile_cache;
+/* set when a savestate's registers switch the VDP into Mode 4 */
+static int8 tile_cache_mode_switch;
 
 static void vdp_set_all_vram(const uint8 *src);
 
@@ -514,6 +516,7 @@ int vdp_context_load(uint8 *state)
   int bg_list_index_save = bg_list_index;
   /* Prevent register write code from invalidating the tile cache */
   do_not_invalidate_tile_cache = true;
+  tile_cache_mode_switch = 0;
 
   load_param(sat, sizeof(sat));
   state_vram_ptr = &state[bufferptr];
@@ -632,8 +635,9 @@ int vdp_context_load(uint8 *state)
     color_update_m4(0x40, *(uint16 *)&cram[(0x10 | (border & 0x0F)) << 1]);
   }
 
-  /* If we have a tile cache with any clean tiles */
-  if (bg_list_index_save != bg_list_index)
+  /* If we have a tile cache with any clean tiles (a cache built in another
+     mode, e.g. TMS mode after a reset with the Boot ROM, is not usable) */
+  if ((bg_list_index_save != bg_list_index) && !tile_cache_mode_switch)
   {
     /* Restore index value */
     bg_list_index = bg_list_index_save;
@@ -1171,10 +1175,18 @@ void vdp_sms_ctrl_w(unsigned int data)
 
             /* force BG cache update */
             bg_list_index = 0x200;
-            for (i=0;i<0x200;i++) 
+            if (do_not_invalidate_tile_cache)
             {
-              bg_name_list[i] = i;
-              bg_name_dirty[i] = 0xFF;
+              /* savestate loading: vdp_context_load invalidates the whole cache */
+              tile_cache_mode_switch = 1;
+            }
+            else
+            {
+              for (i=0;i<0x200;i++) 
+              {
+                bg_name_list[i] = i;
+                bg_name_dirty[i] = 0xFF;
+              }
             }
           }
           else
